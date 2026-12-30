@@ -2,13 +2,15 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Claude 會飛</title>
 <style>
 :root{--cream:#fff6e4;--ink:#22302a;--clay:#4d8f3a;--orange:#ff7a2e;--gold:#ffc23d;--teal:#19b7b0;
   --han:"Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;--num:"Bahnschrift","DIN Alternate","Roboto Condensed",var(--han)}
-*{box-sizing:border-box;margin:0}
-html,body{height:100%;overflow:hidden;background:#1d2f27;color:var(--cream);font-family:var(--han);user-select:none;-webkit-user-select:none}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#1d2f27;color:var(--cream);font-family:var(--han);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+body[data-state=play]{touch-action:none}
+body:not([data-touch=yes]) .t-only,body[data-touch=yes] .k-only{display:none!important}
 #stage,#stage canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 body[data-state=play] #stage{cursor:grab} body[data-state=play] #stage:active{cursor:grabbing}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
@@ -30,7 +32,7 @@ body:not([data-state=load]) #load{opacity:0;visibility:hidden;pointer-events:non
 @keyframes bob{50%{transform:translateY(-9px)}} @keyframes spin{to{transform:rotate(360deg)}}
 
 /* 標題與暫停 */
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:4vh clamp(24px,7vw,120px);z-index:4;
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;scrollbar-width:none;padding:4vh max(clamp(24px,7vw,120px),env(safe-area-inset-right,0px)) 4vh max(clamp(24px,7vw,120px),calc(env(safe-area-inset-left,0px) + 12px));z-index:4;
   background:linear-gradient(90deg,rgba(20,42,32,.84),rgba(20,42,32,.48) 38%,transparent 64%);transition:opacity .45s,visibility .45s}
 body[data-state=play] #menu,body[data-state=map] #menu,body[data-state=load] #menu{opacity:0;visibility:hidden;pointer-events:none}
 #menu h1{font-size:clamp(46px,7.4vw,104px);line-height:1.06;font-weight:900;letter-spacing:.01em;text-shadow:0 4px 0 rgba(12,30,22,.6)}
@@ -87,6 +89,35 @@ body[data-gear=boost] #spd-bar{background:var(--orange)}body[data-gear=slow] #sp
 #tip{position:absolute;left:50%;bottom:42px;translate:-50% 0;padding:10px 20px;border-radius:10px;background:rgba(26,46,36,.78);font-size:16px;opacity:0;transition:opacity .4s;white-space:nowrap}
 #tip.on{opacity:1}
 
+/* 觸控：搖桿、加減速、暫停 */
+#touch{--st:clamp(112px,34vmin,164px);--bt:clamp(80px,24vmin,112px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
+#stick-zone{position:absolute;left:0;bottom:0;width:46%;height:min(62%,420px);pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:calc(26px + var(--sl));bottom:calc(26px + var(--sb));width:var(--st);height:var(--st);border-radius:50%;border:3px solid rgba(255,246,228,.8);background:rgba(26,46,36,.34);box-shadow:0 0 0 2px rgba(34,48,42,.5);pointer-events:none;opacity:.82;transition:opacity .2s}
+#stick.on{opacity:1}
+#stick::before{content:"";position:absolute;inset:7%;background:
+  conic-gradient(from 135deg at 50% 0,var(--cream) 90deg,transparent 0) 50% 0/16px 8px no-repeat,conic-gradient(from -45deg at 50% 100%,var(--cream) 90deg,transparent 0) 50% 100%/16px 8px no-repeat,
+  conic-gradient(from 45deg at 0 50%,var(--cream) 90deg,transparent 0) 0 50%/8px 16px no-repeat,conic-gradient(from 225deg at 100% 50%,var(--cream) 90deg,transparent 0) 100% 50%/8px 16px no-repeat;opacity:.75}
+#knob{position:absolute;inset:27%;border-radius:50%;background:var(--orange);box-shadow:0 0 0 3px var(--cream),0 4px 12px rgba(12,28,20,.45)}
+#knob svg{position:absolute;inset:22%;width:56%;height:56%}
+.hold{position:absolute;display:grid;place-items:center;border-radius:50%;pointer-events:auto;touch-action:none;font-weight:800;color:#2b1206;border:3px solid var(--cream);box-shadow:0 0 0 2px rgba(34,48,42,.5),0 4px 12px rgba(12,28,20,.35);opacity:.86;transition:transform .1s,opacity .1s}
+.hold svg{display:block;width:34%;margin:0 auto 1px}
+.hold.on{opacity:1;transform:scale(.92)}
+.hold.boost{right:calc(24px + var(--sr));bottom:calc(28px + var(--sb));width:var(--bt);height:var(--bt);font-size:19px;background:var(--orange)}
+.hold.slow{right:calc(24px + var(--sr) + var(--bt) + 14px);bottom:calc(20px + var(--sb));width:calc(var(--bt)*.8);height:calc(var(--bt)*.8);font-size:16px;background:var(--teal);color:#06231f}
+#pause-btn{position:absolute;right:calc(14px + var(--sr));top:calc(14px + env(safe-area-inset-top,0px));width:48px;height:48px;border-radius:12px;background:rgba(26,46,36,.72);border:2px solid var(--cream);pointer-events:auto;display:grid;place-items:center}
+#pause-btn svg{width:20px}
+body[data-touch=yes] #speed{bottom:auto;right:calc(76px + env(safe-area-inset-right,0px));top:calc(14px + env(safe-area-inset-top,0px))}
+body[data-touch=yes] #spd{font-size:34px}body[data-touch=yes] #speed .track{width:112px;height:7px;margin-top:4px}
+body[data-touch=yes] #alt{right:calc(30px + env(safe-area-inset-right,0px));top:88px;margin-top:0;transform-origin:100% 0}
+body[data-touch=yes] #tip{bottom:calc(var(--sb,0px) + 250px);width:max-content;max-width:min(88vw,26em);white-space:normal;text-align:center;line-height:1.5}
+body[data-touch=yes] #map-btn{left:calc(14px + env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px))}
+body[data-touch=yes] #place{left:calc(14px + env(safe-area-inset-left,0px));top:calc(200px + env(safe-area-inset-top,0px))}
+#map-btn kbd.t-only{font:800 13px var(--han);padding:0 7px;height:26px}
+
+.demo-stick{position:relative;width:84px;height:84px;border-radius:50%;border:3px solid var(--cream);background:rgba(26,46,36,.45)}.demo-stick i{position:absolute;width:38px;height:38px;left:28px;top:11px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 3px var(--cream)}
+.demo-btn{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;border:3px solid var(--cream);color:#2b1206;font-size:16px;font-weight:800}
+body[data-touch=yes] .keys{grid-template-columns:auto auto auto;gap:12px 24px}
+
 /* 大地圖 */
 #bigmap{position:fixed;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;gap:clamp(20px,3.2vw,52px);padding:3vh 3vw;background:rgba(20,42,32,.78);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s,visibility .22s}
 body[data-state=map] #bigmap{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s}
@@ -109,6 +140,14 @@ body[data-state=map] #bigmap{opacity:1;visibility:visible;pointer-events:auto;tr
 @media (max-height:640px) and (min-aspect-ratio:11/10){#bigmap h2{font-size:32px}#bigmap ul{margin:12px 0 16px;gap:7px 18px;font-size:14px}#bigmap .src{margin-top:14px}}
 @media (max-width:720px){#map-btn{width:120px;height:120px;left:14px;top:14px}#place{left:14px;top:142px;width:120px;font-size:16px}#spd{font-size:38px}#speed .track{width:130px}.keys{grid-template-columns:auto auto;gap:18px 26px}}
 @media (max-height:560px){#menu h1{font-size:46px}#menu .zig{margin:8px 0 14px}.keys{margin-bottom:18px}#menu p{display:none}}
+@media (max-width:720px),(max-height:560px){body[data-touch=yes] #map-btn{width:108px;height:108px}body[data-touch=yes] #place{top:calc(130px + env(safe-area-inset-top,0px));width:108px;font-size:15px}}
+@media (max-height:560px){body[data-touch=yes] #alt{top:80px;transform:scale(.62)}body[data-touch=yes] #alt .seg b{font-size:20px}body[data-touch=yes][data-layer=sky] #alt .s1 b,body[data-touch=yes][data-layer=land] #alt .s2 b{font-size:24px}body[data-touch=yes] #alt-num{font-size:24px}body[data-touch=yes] #alt-num::before{font-size:20px}
+  body[data-touch=yes] #tip{bottom:calc(20px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 440px);min-width:180px;font-size:14px;padding:8px 14px}
+  #menu .src.src{display:block;margin-top:14px;line-height:1.4}
+  body[data-touch=yes] #menu{padding-top:12px;padding-bottom:12px}body[data-touch=yes] #menu h1{font-size:40px}body[data-touch=yes] #menu .zig{margin:6px 0 8px}body[data-touch=yes] #menu h2{font-size:17px;margin-bottom:12px}
+  body[data-touch=yes] .keys{gap:8px 26px;margin-bottom:14px}body[data-touch=yes] .keys figure{gap:6px}.demo-stick{width:58px;height:58px}.demo-stick i{width:26px;height:26px;left:20px;top:6px}.demo-btn{width:50px;height:50px;font-size:14px}
+  body[data-touch=yes] #go-full{font-size:19px;padding:12px 30px}body[data-touch=yes] #menu .src{margin-top:12px}}
+@media (max-height:460px) and (min-aspect-ratio:11/10){.sheet{--s:min(90vh,58vw)}#bigmap h2{font-size:26px}#bigmap .zig{margin:6px 0 8px}#bm-here{font-size:16px}#bigmap ul{margin:9px 0 14px;gap:4px 14px;font-size:13.5px}#bm-close{font-size:17px;padding:11px 28px}#bigmap .src{display:none}}
 @media (prefers-reduced-motion:reduce){#load svg,#load .petals,#me::before{animation:none}}
 </style>
 </head>
@@ -116,7 +155,7 @@ body[data-state=map] #bigmap{opacity:1;visibility:visible;pointer-events:auto;tr
 <div id="stage"></div>
 
 <div id="hud">
-  <button id="map-btn" aria-label="打開大地圖" title="打開大地圖（M）"><canvas id="map"></canvas><kbd aria-hidden="true">M</kbd></button>
+  <button id="map-btn" aria-label="打開大地圖" title="打開大地圖"><canvas id="map"></canvas><kbd class="k-only" aria-hidden="true">M</kbd><kbd class="t-only" aria-hidden="true">地圖</kbd></button>
   <div id="place"></div>
   <div id="alt" aria-hidden="true">
     <div class="seg s1" style="--c:#2f86d8;top:0"><b>天上</b></div>
@@ -126,6 +165,12 @@ body[data-state=map] #bigmap{opacity:1;visibility:visible;pointer-events:auto;tr
   </div>
   <div id="speed" aria-hidden="true"><span id="spd">0</span><small>km/h</small><div class="track"><div id="spd-bar"></div></div></div>
   <div id="zone" aria-hidden="true"><b></b><div class="zig"></div><span></span></div>
+  <div id="touch" class="t-only">
+    <div id="stick-zone"><div id="stick"><div id="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6 5-6 5M21 7l-6 5 6 5" fill="none" stroke="#2a201d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
+    <button class="hold slow" data-hold="slow" aria-label="按住減速"><span><svg viewBox="0 0 24 16" aria-hidden="true"><path d="M5 3l7 6 7-6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>減速</span></button>
+    <button class="hold boost" data-hold="boost" aria-label="按住加速"><span><svg viewBox="0 0 24 16" aria-hidden="true"><path d="M5 8l7-6 7 6M5 14.5l7-6 7 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>加速</span></button>
+    <button id="pause-btn" aria-label="暫停"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3v14M14 3v14" stroke="#fff6e4" stroke-width="4" stroke-linecap="round"/></svg></button>
+  </div>
   <div id="tip"></div>
 </div>
 
@@ -145,7 +190,7 @@ body[data-state=map] #bigmap{opacity:1;visibility:visible;pointer-events:auto;tr
       <li><svg viewBox="0 0 34 18"><path d="M2 9h30" stroke="#5fb0d6" stroke-width="4"/></svg>圳溝</li>
     </ul>
     <button id="bm-close">繼續飛</button>
-    <p class="src">看地圖時遊戲會暫停，按 M 或 Esc 也能關閉。<br>地圖資料 © OpenStreetMap 貢獻者</p>
+    <p class="src">看地圖時遊戲會暫停，<span class="k-only">按 M 或 Esc 也能關閉。</span><span class="t-only">點地圖外面也能關閉。</span><br>地圖資料 © OpenStreetMap 貢獻者</p>
   </aside>
 </section>
 
@@ -153,16 +198,22 @@ body[data-state=map] #bigmap{opacity:1;visibility:visible;pointer-events:auto;tr
   <h1><span class="p-off"><i>Claude</i> 會飛</span><span class="p-on">休息一下</span></h1>
   <div class="zig"></div>
   <h2>彰化縣竹塘鄉上空</h2>
-  <div class="keys">
+  <div class="keys t-only">
+    <figure><div class="demo-stick"><i></i></div><figcaption>搖桿控制方向</figcaption></figure>
+    <figure><div class="demo-btn" style="background:var(--orange)">加速</div><figcaption>按住加速</figcaption></figure>
+    <figure><div class="demo-btn" style="background:var(--teal)">減速</div><figcaption>按住減速</figcaption></figure>
+  </div>
+  <div class="keys k-only">
     <figure><div class="wasd"><kbd><span>W<small>上</small></span></kbd><kbd><span>A<small>左</small></span></kbd><kbd><span>S<small>下</small></span></kbd><kbd><span>D<small>右</small></span></kbd></div><figcaption>控制方向</figcaption></figure>
     <figure><kbd>Shift</kbd><figcaption>加速</figcaption></figure>
     <figure><div class="or"><kbd>Ctrl</kbd>或<kbd>C</kbd></div><figcaption>減速</figcaption></figure>
   </div>
   <div class="go">
     <button id="go-full"><span class="p-off"><span class="full">全螢幕</span>起飛</span><span class="p-on">繼續飛</span></button>
-    <button id="go-win"><span class="p-off">用視窗模式飛</span><span class="p-on">用視窗模式繼續</span></button>
+    <button id="go-win"><span class="p-off"><span class="k-only">用視窗模式飛</span><span class="t-only">不用全螢幕飛</span></span><span class="p-on"><span class="k-only">用視窗模式繼續</span><span class="t-only">不用全螢幕繼續</span></span></button>
   </div>
-  <p>不是全螢幕時，瀏覽器會把 Ctrl+W 當成關閉分頁，減速請改按 C。拖曳滑鼠可以環視四周，按左上角小地圖或 M 看大地圖，Esc 暫停。</p>
+  <p class="t-only">搖桿往上推就往上飛。在空白處滑動可以環視四周，點左上角的小地圖看大地圖。手機橫著拿，視野比較寬。</p>
+  <p class="k-only">不是全螢幕時，瀏覽器會把 Ctrl+W 當成關閉分頁，減速請改按 C。拖曳滑鼠可以環視四周，按左上角小地圖或 M 看大地圖，Esc 暫停。</p>
   <p class="src">道路、水路和村落位置取自 OpenStreetMap，© OpenStreetMap 貢獻者</p>
 </main>
 

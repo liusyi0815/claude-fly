@@ -14,6 +14,7 @@ import { makeClaude } from './claude.js';
 import { makeInput, Player, ChaseCam } from './player.js';
 import { makeFx } from './fx.js';
 import { makeHud } from './hud.js';
+import { makeTouch, isTouch } from './touch.js';
 
 const $ = (id) => document.getElementById(id), body = document.body;
 const debug = location.hash.includes('debug');
@@ -67,7 +68,7 @@ async function boot() {
   const sky = makeSky(), sea = makeSea(), outer = outerLand(terrain); scene.add(sky, sea, outer);
   const props = await buildProps(scene, progress);
   const claude = makeClaude(); scene.add(claude.root);
-  const input = makeInput(), player = new Player(claude), chase = new ChaseCam(cam, player), fx = makeFx(scene, player), hud = makeHud(props.placed.temples), crops = makeCrops(player); scene.add(crops.mesh);
+  const input = makeInput(), player = new Player(claude), chase = new ChaseCam(cam, player), fx = makeFx(scene, player), hud = makeHud(props.placed.temples), crops = makeCrops(player); scene.add(crops.mesh); makeTouch(input);
 
   /* ---------- 後製與畫質自動調整 ---------- */
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
@@ -99,14 +100,15 @@ async function boot() {
   const start = (full) => {
     // 不等全螢幕回應就起飛：有些環境根本不會回應請求
     if (full && canFull && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
-    document.activeElement?.blur?.(); setState('play');
-    setTimeout(() => { if (state === 'play' && !locked) hud.say('減速請按 C，Ctrl+W 會關掉分頁', 6); }, 1500);
-    if (first) { first = false; setTimeout(() => state === 'play' && hud.say('按左上角的小地圖，或按 M，可以看大地圖', 6), 9000); }
+    const fresh = first; document.activeElement?.blur?.(); setState('play');
+    setTimeout(() => { if (state === 'play' && !locked && !isTouch()) hud.say('減速請按 C，Ctrl+W 會關掉分頁', 6); else if (state === 'play' && isTouch() && fresh) hud.say('搖桿往上推，就會往上飛', 5); }, 1500);
+    if (first) { first = false; setTimeout(() => state === 'play' && hud.say(isTouch() ? '點左上角的小地圖，可以看大地圖' : '按左上角的小地圖，或按 M，可以看大地圖', 6), 9000); }
   };
   const openMap = () => { if (state !== 'play' || intro < 1) return; setState('map'); hud.openMap(player); if (document.fullscreenElement) lockKeys(true); $('bm-close').focus({ preventScroll: true }); };
   const closeMap = () => { if (state !== 'map') return; document.activeElement?.blur?.(); setState('play'); if (document.fullscreenElement) lockKeys(); };
   $('map-btn').onclick = openMap; $('bm-close').onclick = closeMap; $('bigmap').onclick = (e) => { if (e.target.id === 'bigmap') closeMap(); };
   addEventListener('resize', () => { if (state === 'map') hud.openMap(player); });
+  $('pause-btn').onclick = () => { if (state === 'play') setState('pause'); };
   $('go-full').onclick = () => start(true); $('go-win').onclick = () => start(false);
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && (state === 'play' || state === 'map')) { e.preventDefault(); if (state === 'map') closeMap(); else openMap(); }

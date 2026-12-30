@@ -15,11 +15,14 @@ const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 
 /* ---------- 輸入 ---------- */
 export function makeInput() {
-  const k = new Set(), map = {
+  const k = new Set(), tk = new Set(), map = {
     KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
     ShiftLeft: 'boost', ShiftRight: 'boost', ControlLeft: 'slow', ControlRight: 'slow', KeyC: 'slow',
   };
-  const input = { on: false, ctrl: false, look: { x: 0, y: 0, active: false, t: 0 }, has: (n) => k.has(n), clear: () => k.clear(), onPress: null };
+  const input = { on: false, ctrl: false, look: { x: 0, y: 0, active: false, t: 0 }, stick: { x: 0, y: 0 }, onPress: null, onClear: null,
+    has: (n) => k.has(n) || tk.has(n), hold: (n, on) => { if (on) tk.add(n); else tk.delete(n); }, // hold 給觸控按鈕用
+    clear() { k.clear(); tk.clear(); input.onClear?.(); } };
+  let lookId = null, lx = 0, ly = 0;
   addEventListener('keydown', (e) => {
     input.ctrl = e.ctrlKey;
     const a = map[e.code];
@@ -32,13 +35,15 @@ export function makeInput() {
     const a = map[e.code]; if (a) k.delete(a);
     if (!e.shiftKey) k.delete('boost');
   }, { capture: true });
-  addEventListener('blur', () => { k.clear(); input.ctrl = false; input.look.active = false; });
-  // 拖曳滑鼠環視
-  addEventListener('pointerdown', (e) => { if (input.on && e.target.tagName === 'CANVAS') input.look.active = true; });
-  addEventListener('pointerup', () => { input.look.active = false; });
+  const endLook = () => { lookId = null; input.look.active = false; };
+  addEventListener('blur', () => { input.clear(); input.ctrl = false; endLook(); });
+  // 拖曳滑鼠或手指環視；認手指編號，才不會和搖桿、按鈕互相打斷
+  addEventListener('pointerdown', (e) => { if (input.on && e.target.tagName === 'CANVAS' && (lookId === null || e.pointerType === 'mouse')) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; input.look.active = true; } });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerId === lookId) endLook(); });
   addEventListener('pointermove', (e) => {
-    if (!input.look.active) return;
-    input.look.x -= e.movementX * 0.0055; input.look.y = clamp(input.look.y - e.movementY * 0.004, -1.1, 1.1); input.look.t = 0;
+    if (e.pointerId !== lookId) return;
+    const touch = e.pointerType === 'touch', mx = touch ? e.clientX - lx : e.movementX, my = touch ? e.clientY - ly : e.movementY; lx = e.clientX; ly = e.clientY;
+    input.look.x -= mx * 0.0055; input.look.y = clamp(input.look.y - my * 0.004, -1.1, 1.1); input.look.t = 0;
   });
   addEventListener('contextmenu', (e) => input.on && e.preventDefault());
   return input;
@@ -59,7 +64,7 @@ export class Player {
     const c = Math.cos(pitch); return out.set(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c);
   }
   step(dt, input) {
-    const ix = input.has('left') - input.has('right'), iy = input.has('up') - input.has('down');
+    const s = input.stick, ix = clamp(input.has('left') - input.has('right') - (s?.x || 0), -1, 1), iy = clamp(input.has('up') - input.has('down') + (s?.y || 0), -1, 1);
     const wantB = input.has('boost'), wantS = input.has('slow');
     const target = wantB && !wantS ? TUNE.boost : wantS && !wantB ? TUNE.slow : TUNE.cruise;
     this.speed = damp(this.speed, target, target > this.speed ? TUNE.accelUp : TUNE.accelDown, dt);
@@ -139,7 +144,8 @@ export class ChaseCam {
     o.t += dt;
     if (!o.active && o.t > 0.6) { const k = Math.exp(-3.2 * dt); o.x = Math.atan2(Math.sin(o.x), Math.cos(o.x)) * k; o.y *= k; }
     this.yaw = damp(this.yaw, p.yaw, 4.6, dt); this.pitch = damp(this.pitch, p.pitch, 3.8, dt);
-    this.dist = damp(this.dist, 17 + p.boost * 4.5 - p.slow * 3, 3, dt);
+    const tall = clamp((1 - this.cam.aspect) / 0.5, 0, 1); // 手機直拿：畫面窄，鏡頭拉遠、視角放大
+    this.dist = damp(this.dist, (17 + p.boost * 4.5 - p.slow * 3) * (1 + tall * 0.55), 3, dt);
     const yaw = this.yaw + o.x, pit = clamp(this.pitch * 0.82 - 0.17 + o.y, -1.45, 1.4);
     p.forward(a, yaw, pit);
     look.copy(p.pos); look.y += 2.6;
@@ -158,7 +164,7 @@ export class ChaseCam {
     p.forward(b, yaw, pit); look.addScaledVector(b, 26);
     this.cam.up.set(0, 1, 0); this.cam.lookAt(look);
     this.cam.rotateZ(p.roll * 0.16);
-    const fov = 60 + p.boost * 19 - p.slow * 5;
+    const fov = 60 + tall * 12 + p.boost * 19 - p.slow * 5;
     this.fov = damp(this.fov, fov, 3.5, dt);
     if (Math.abs(this.cam.fov - this.fov) > 0.01) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); }
   }
